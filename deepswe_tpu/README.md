@@ -316,7 +316,9 @@ kubectl exec -n "${NAMESPACE}" "${HEAD_POD}" -- \
 # Check warm pools and active sandbox claims in your namespace
 kubectl get sandboxwarmpools,sandboxclaims -n "${NAMESPACE}"
 
-# If a job is preempted or killed before on_train_end() tears down its sandboxes, reap that run by its run-id label.
+# When training ends (finished, failed, or stopped with `ray job stop`), the trainer and the launcher delete everything
+# the run created in the sandbox namespace, selected by SANDBOX_RUN_ID (SANDBOX_RUN_CLEANUP=0 keeps it).
+# If the head pod itself is killed or preempted, nothing is left to do that: reap the run by its run-id label.
 # SANDBOX_RUN_ID is the value you exported, or the generated "deepswe-<MMDD-HHMMSS>" printed at the top of the job
 # log. The ":?" guard aborts if it is unset; never match on names with grep, an empty pattern matches every job.
 kubectl exec -n "${NAMESPACE}" "${HEAD_POD}" -- \
