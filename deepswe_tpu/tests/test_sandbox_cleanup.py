@@ -52,10 +52,21 @@ class _Trainer(_DeepSWESandboxLookaheadMixin, _FakeBaseTrainer):
 @pytest.fixture
 def cleanups(monkeypatch):
     calls = []
-    monkeypatch.setattr(deepswe.GKEAgentSandbox, "cleanup_run", classmethod(lambda cls, **kw: calls.append(kw)))
+
+    def cleanup_run(cls, **kw):
+        calls.append(kw)
+        return {"claims": 7, "warmpools": 3}
+
+    monkeypatch.setattr(deepswe.GKEAgentSandbox, "cleanup_run", classmethod(cleanup_run))
     monkeypatch.setenv("SANDBOX_RUN_ID", "run-x")
     monkeypatch.delenv("SANDBOX_RUN_CLEANUP", raising=False)
     return calls
+
+
+def test_cleanup_logs_what_it_deleted_at_warning_level(cleanups, caplog) -> None:
+    with caplog.at_level("WARNING"):
+        _Trainer().fit("manager")
+    assert "Sandbox cleanup for run run-x deleted: {'claims': 7, 'warmpools': 3}" in caplog.text
 
 
 @pytest.mark.parametrize("trainer_cls", [DeepSWESyncPPOTrainer, DeepSWESeparateAsyncPPOTrainer])

@@ -59,7 +59,7 @@ def _cleanup_run_sandboxes() -> None:
         logger.warning("SANDBOX_RUN_ID is not set, so this run's sandboxes cannot be told apart; not cleaning up")
         return
     try:
-        GKEAgentSandbox.cleanup_run()
+        counts = GKEAgentSandbox.cleanup_run()
     except Exception:
         logger.warning(
             "Sandbox cleanup for run %s failed; remove what is left with "
@@ -68,6 +68,9 @@ def _cleanup_run_sandboxes() -> None:
             run_id,
             exc_info=True,
         )
+    else:
+        # WARNING so it shows with verl's default log level: this is the record of what the run left behind.
+        logger.warning("Sandbox cleanup for run %s deleted: %s", run_id, counts)
 
 
 class _DeepSWESandboxLookaheadMixin:
