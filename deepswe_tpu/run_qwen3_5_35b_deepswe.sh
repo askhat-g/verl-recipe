@@ -130,6 +130,13 @@ export SANDBOX_RUN_ID="${SANDBOX_RUN_ID:-deepswe-$(date +%m%d-%H%M%S)}"
 # cleanup trap at the end of this script). 0 keeps the sandboxes; the timeout bounds the cleanup in seconds.
 export SANDBOX_RUN_CLEANUP="${SANDBOX_RUN_CLEANUP:-1}"
 export SANDBOX_CLEANUP_TIMEOUT="${SANDBOX_CLEANUP_TIMEOUT:-600}"
+# The pod this launcher runs in, normally the Ray head pod, becomes the Kubernetes owner of the run's warm pools,
+# templates and claims: when it is gone (evicted when a reservation ends, preempted, deleted), the cluster deletes
+# them and their sandbox pods even though no process of the run is left to clean up. It must be in SANDBOX_NAMESPACE;
+# uni-agent checks that and sets no owner otherwise. Set it to another pod name, or to "" to turn ownership off.
+if [[ -n "${KUBERNETES_SERVICE_HOST:-}" ]]; then
+  export SANDBOX_OWNER_POD="${SANDBOX_OWNER_POD-${HOSTNAME:-}}"
+fi
 
 # vLLM-TorchTPU kernel flags, TorchTitan TPU options, tpu-sync options, and rollout correction band.
 TPU_MOE_SKIP_PADDED_TOKENS="${TPU_MOE_SKIP_PADDED_TOKENS:-1}"
@@ -216,7 +223,8 @@ AGENT_OVERRIDES=(
   "reward.custom_reward_function.name=score_from_runner_result"
 )
 # Only forward optional sandbox/node-selector env vars when set, so unset vars do not arrive as "".
-for _opt_var in SANDBOX_NAMESPACE SANDBOX_RUN_ID SANDBOX_RUN_CLEANUP NODE_SELECTOR_KEY NODE_SELECTOR_VAL; do
+for _opt_var in SANDBOX_NAMESPACE SANDBOX_RUN_ID SANDBOX_RUN_CLEANUP SANDBOX_OWNER_POD NODE_SELECTOR_KEY \
+  NODE_SELECTOR_VAL; do
   if [[ "${!_opt_var:-}" == *"'"* ]]; then
     echo "ERROR: ${_opt_var} must not contain a single quote (it is passed as a quoted Hydra override)." >&2
     exit 1
